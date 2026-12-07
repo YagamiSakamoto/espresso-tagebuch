@@ -81,6 +81,13 @@ main{padding:16px}
 .timer .reset:hover{background:#e6d6c3}
 .timer .reset[hidden]{visibility:hidden;display:grid}
 .reset svg{width:26px;height:26px}
+.timer .mic{width:auto;height:auto;border-radius:99px;flex-direction:row;gap:8px;padding:9px 16px;background:var(--tint);color:var(--esp);font-size:.9rem;font-weight:600;box-shadow:none}
+.timer .mic:hover{background:#e6d6c3}
+.timer .mic[aria-pressed="true"],.timer .mic[aria-pressed="true"]:hover{background:var(--esp);color:#fff}
+.timer .mic svg{width:18px;height:18px}
+.meter{width:200px;height:6px;border-radius:99px;background:var(--tint);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--crema);transition:width .08s linear}
+.meter[hidden]{display:none}
 .timer button.done{background:var(--esp2);cursor:default}
 .timer button.done:hover{background:var(--esp2)}
 
@@ -210,6 +217,7 @@ const cur = () => db.coffees.find(x => x.id === db.sel);
 const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';
 const CAM = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const RESET = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>';
 
 // Vorauswahl. Röstung geschätzt aus Name/Händlerangaben, auf der Packung prüfen.
@@ -347,7 +355,7 @@ function toast(msg) {
   document.body.append(t); setTimeout(() => t.remove(), 2600);
 }
 
-function stopTimer() { cancelAnimationFrame(timer.raf); timer.start = 0; }
+function stopTimer() { cancelAnimationFrame(timer.raf); timer.start = 0; disarmMic(); }
 
 function renderTop() {
   const c = cur();
@@ -409,6 +417,8 @@ function renderShot() {
           <button type="button" id="timerReset" class="reset" aria-label="Timer zurückstellen" title="Timer zurückstellen" ${draft.time ? '' : 'hidden'}>${RESET}</button>
         </div>
         <p class="small muted" id="timerHint">${draft.time ? 'Zeit übernommen. Zurückstellen mit dem Pfeil.' : 'Antippen, sobald du den Bezug startest'}</p>
+        ${navigator.mediaDevices?.getUserMedia ? `<button type="button" id="micBtn" class="mic" aria-pressed="false">${MIC}<span>Automatisch per Geräusch</span></button>
+        <div class="meter" id="micMeter" hidden aria-hidden="true"><i id="micLvl"></i></div>` : ''}
       </div>
     </div>
 
@@ -495,7 +505,7 @@ function resetTimer() {
   $('#timerVal').textContent = '0,0'; $('#timerLbl').textContent = 'Start'; $('#timerReset').hidden = true;
   $('#timerBox').classList.remove('ok'); $('#timerHint').textContent = 'Antippen, sobald du den Bezug startest'; $('#d-time').value = 0;
 }
-function toggleTimer() {
+function toggleTimer(at = performance.now()) {
   const btn = $('#timerBtn');
   if (draft.time && !timer.start) return; // gestoppt: Zeit bleibt stehen, zurück nur über den Pfeil
   if (!timer.start) {
@@ -503,7 +513,7 @@ function toggleTimer() {
     btn.classList.add('run'); $('#timerLbl').textContent = 'Stopp'; btn.setAttribute('aria-label', 'Timer stoppen');
     tick();
   } else {
-    const exact = (performance.now() - timer.start) / 1000;
+    const exact = (at - timer.start) / 1000;
     stopTimer();
     draft.timeShow = +exact.toFixed(1); draft.time = Math.max(1, Math.round(exact));
     btn.classList.remove('run'); btn.classList.add('done'); btn.setAttribute('aria-label', 'Timer gestoppt');
@@ -511,6 +521,47 @@ function toggleTimer() {
     $('#timerReset').hidden = false; $('#timerHint').textContent = 'Zeit übernommen. Zurückstellen mit dem Pfeil.';
     $('#d-time').value = draft.time;
   }
+}
+
+/* ---------- Optional: Timer per Pumpengeräusch ---------- */
+// 1 s Ruhe messen, dann: deutlich lauter (+12 dB) für 0,3 s = Pumpe an; wieder leise (< +6 dB) für 1,2 s = Pumpe aus.
+// shortcut: reine Lautstärke, kein Frequenzfilter; bei lauter Umgebung lieber von Hand tippen.
+const mic = {stream: null, ctx: null, raf: 0, base: 0, loud: 0, quiet: 0};
+const MIC_ON = 12, MIC_OFF = 6, MIC_START_MS = 300, MIC_STOP_MS = 1200;
+function micHint(t) { const h = $('#timerHint'); if (h) h.textContent = t; }
+function disarmMic() {
+  if (!mic.stream) return;
+  clearInterval(mic.raf); mic.stream.getTracks().forEach(t => t.stop()); mic.ctx?.close();
+  Object.assign(mic, {stream: null, ctx: null, raf: 0, base: 0, loud: 0, quiet: 0});
+  $('#micBtn')?.setAttribute('aria-pressed', 'false'); const m = $('#micMeter'); if (m) m.hidden = true;
+  if (draft && !draft.time) micHint('Antippen, sobald du den Bezug startest');
+}
+async function armMic() {
+  if (mic.stream) return disarmMic();
+  if (draft.time) resetTimer();
+  try { mic.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
+  catch { toast('Kein Zugriff aufs Mikrofon. Timer bitte von Hand antippen.'); return; }
+  mic.ctx = new AudioContext(); const an = mic.ctx.createAnalyser(); an.fftSize = 2048;
+  mic.ctx.createMediaStreamSource(mic.stream).connect(an);
+  $('#micBtn').setAttribute('aria-pressed', 'true'); $('#micMeter').hidden = false;
+  micHint('Kurz still sein, ich messe die Ruhe …');
+  const buf = new Float32Array(an.fftSize), t0 = performance.now(); let sum = 0, n = 0;
+  const loop = () => {
+    an.getFloatTimeDomainData(buf);
+    let r = 0; for (const v of buf) r += v * v;
+    const db = 10 * Math.log10(r / buf.length + 1e-12), now = performance.now();
+    const lvl = $('#micLvl'); if (lvl) lvl.style.width = Math.max(0, Math.min(100, (db + 70) * 1.6)) + '%';
+    if (now - t0 < 1000) { sum += db; n++; }
+    else if (!mic.base) { mic.base = sum / n; micHint('Bereit. Starte den Bezug, der Timer läuft von selbst.'); }
+    else if (!timer.start) {
+      mic.loud = db > mic.base + MIC_ON ? (mic.loud || now) : 0;
+      if (mic.loud && now - mic.loud > MIC_START_MS) { toggleTimer(); timer.start = mic.loud; micHint('Pumpe läuft …'); }
+    } else {
+      mic.quiet = db < mic.base + MIC_OFF ? (mic.quiet || now) : 0;
+      if ((now - timer.start) > 5000 && mic.quiet && now - mic.quiet > MIC_STOP_MS) toggleTimer(mic.quiet);
+    }
+  };
+  mic.raf = setInterval(loop, 50); // Intervall statt rAF: läuft auch, wenn kurz nicht gezeichnet wird
 }
 
 /* ---------- Ereignisse ---------- */
@@ -522,6 +573,7 @@ document.addEventListener('click', async e => {
   else if (t.dataset.tab) go(t.dataset.tab);
   else if (t.id === 'timerBtn') toggleTimer();
   else if (t.id === 'timerReset') resetTimer();
+  else if (t.id === 'micBtn') armMic();
   else if (t.dataset.inc || t.dataset.dec) {
     const k = t.dataset.inc || t.dataset.dec, [st, lo, hi] = STEPS[k];
     draft[k] = Math.min(hi, Math.max(lo, Math.round((draft[k] + (t.dataset.inc ? st : -st)) * 10) / 10));
