@@ -54,6 +54,14 @@ main{padding:16px}
 .why summary{cursor:pointer;font-weight:600;color:var(--esp);min-height:28px;display:flex;align-items:center}
 .why[open] summary{margin-bottom:4px}
 .thumbs{display:flex;gap:6px}
+.last{margin-top:12px}
+.last summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:1px solid var(--line);border-radius:12px;font-weight:600;color:var(--esp);cursor:pointer;list-style:none}
+.last summary::-webkit-details-marker{display:none}
+.last summary:hover{background:var(--tint)}
+.last[open] summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.last .box2{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:12px 14px;background:#fff}
+.last dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.last dt{color:var(--muted)} .last dd{margin:0;font-weight:600}
 
 .timer{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 2px}
 .timer button{width:168px;height:168px;border-radius:50%;background:var(--esp);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(43,26,18,.25);transition:background .2s,transform .1s}
@@ -90,6 +98,9 @@ main{padding:16px}
 
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:14px;background:var(--esp);color:#fff;font-weight:600;font-size:1.05rem}
 .btn:hover{background:var(--esp2)}
+.btn.good{background:var(--ok)}
+.btn.good:hover{background:#24532f}
+.btn:disabled,.btn:disabled:hover{background:#cdbfae;color:#fff;cursor:default}
 .btn.soft{background:var(--tint);color:var(--esp)}
 .btn.soft:hover{background:#e6d6c3}
 .row{display:flex;gap:10px;margin-top:14px}
@@ -347,6 +358,11 @@ function stepRow(k, label, hint) {
     <button type="button" data-inc="${k}" aria-label="${label} erhöhen">${PLUS}</button></div></div>`;
 }
 
+// Lecker = Rezept speichern (grün), sonst nachbessern = neuen Vorschlag holen
+const saveBtnText = () => !draft.taste ? 'Erst Geschmack wählen' : draft.taste === 'lecker' ? 'Shot speichern' : 'Shot nachbessern';
+const saveBtnAttrs = () => `class="btn${draft.taste === 'lecker' ? ' good' : ''}"${draft.taste ? '' : ' disabled'}`;
+function updateSaveBtn() { const b = $('#saveShot'); b.textContent = saveBtnText(); b.className = 'btn' + (draft.taste === 'lecker' ? ' good' : ''); b.disabled = !draft.taste; }
+
 function renderShot() {
   stopTimer();
   const c = cur();
@@ -370,6 +386,9 @@ function renderShot() {
         <div><b>25–30</b><span>Sekunden</span></div>
       </div>
       <details class="why" ${prev ? 'open' : ''}><summary>Warum diese Werte?</summary>${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</details>
+      ${c.shots.length ? (l => `<details class="last"><summary>${RESET}Vorherige Einstellung ansehen</summary><div class="box2"><dl>
+        <dt>Mahlgrad</dt><dd>${l.grind}</dd><dt>Kaffee rein</dt><dd>${num(l.dose)} g</dd><dt>Espresso raus</dt><dd>${l.out} g</dd>
+        <dt>Zeit</dt><dd>${l.time} s</dd><dt>Geschmack</dt><dd>${TASTES[l.taste][0]}</dd><dt>Datum</dt><dd>${deDate(l.date)}</dd></dl></div></details>`)(c.shots.at(-1)) : ''}
       ${best ? `<p class="small muted" style="margin-top:12px">Bestes Rezept bisher: Mahlgrad ${best.grind} · ${num(best.dose)} g → ${best.out} g · ${best.time} s</p>` : ''}
     </div>
 
@@ -404,7 +423,7 @@ function renderShot() {
       </div>
       <div class="row"><button type="button" class="btn soft" data-photo="photo">${CAM}<span>${draft.photo ? 'Shot-Foto angehängt – ändern' : 'Foto vom Shot (optional)'}</span></button></div>
       <p class="err" id="shotErr" hidden></p>
-      <div class="row"><button type="button" class="btn" id="saveShot">Shot speichern</button></div>
+      <div class="row"><button type="button" id="saveShot" ${saveBtnAttrs()}>${saveBtnText()}</button></div>
     </div>`;
 }
 
@@ -502,7 +521,7 @@ document.addEventListener('click', async e => {
     draft[k] = Math.min(hi, Math.max(lo, Math.round((draft[k] + (t.dataset.inc ? st : -st)) * 10) / 10));
     $('#d-' + k).value = num(draft[k]);
   }
-  else if (t.dataset.taste) { draft.taste = t.dataset.taste; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
+  else if (t.dataset.taste) { draft.taste = t.dataset.taste; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); updateSaveBtn(); }
   else if (t.dataset.photo) { photoTarget = t.dataset.photo; $('#photoIn').click(); }
   else if (t.id === 'saveShot') {
     const err = $('#shotErr');
@@ -514,7 +533,7 @@ document.addEventListener('click', async e => {
       err.textContent = 'Der Speicher ist voll. Lösche im Verlauf alte Shots mit Fotos und versuche es erneut.'; err.hidden = false; return;
     }
     draft = null; justSaved = true; render(); scrollTo({top: 0, behavior: 'smooth'});
-    toast(c.shots.at(-1).taste === 'lecker' ? 'Gespeichert – Rezept gemerkt!' : 'Gespeichert – hier ist dein nächster Shot');
+    toast(c.shots.at(-1).taste === 'lecker' ? 'Gespeichert – Rezept gemerkt!' : 'Nachgebessert – oben steht dein neuer Vorschlag');
   }
   else if (t.dataset.preset) { newBean.name = t.dataset.preset; newBean.level = t.dataset.level; renderBeans(); $('#nbDate').focus(); }
   else if (t.dataset.levelSet) { newBean.level = t.dataset.levelSet; renderBeans(); }
