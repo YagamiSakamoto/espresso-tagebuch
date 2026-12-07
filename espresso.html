@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espresso-Tagebuch</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235a2e1a'/%3E%3Cpath d='M14 26h30v10a13 13 0 0 1-13 13h-4a13 13 0 0 1-13-13z' fill='%23f6f1ea'/%3E%3Cpath d='M44 29h3a5 5 0 0 1 0 10h-4' fill='none' stroke='%23f6f1ea' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#5a2e1a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f1ea; --card:#fffdf9; --line:#e2d6c8; --tint:#efe5d9;
+  --ink:#2a1d16; --muted:#6b5647; --roast:#5a2e1a; --roast-dk:#3e1f11;
+  --ok:#2f6a3d; --ok-bg:#e3efe3; --warn:#8f4512; --warn-bg:#f7e6d6;
+}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:var(--roast);color:#fff}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:1.7rem} h2{font-size:1.35rem;margin-top:.2rem} h3{font-size:1.05rem;font-weight:500}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 60px;display:grid;grid-template-columns:300px 1fr;gap:32px}
+header{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header p{margin:0;color:var(--muted)}
+aside,main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.muted{color:var(--muted)} .small{font-size:.875rem}
+label{display:block;font-size:.875rem;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #c98a5a;outline-offset:2px}
+button{font:inherit;font-weight:600;cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--roast);padding:9px 14px;background:var(--roast);color:#fff}
+button:hover{background:var(--roast-dk);border-color:var(--roast-dk)}
+button.ghost{background:transparent;color:var(--roast)}
+button.ghost:hover{background:var(--tint)}
+button.link{min-height:0;border:0;background:none;color:var(--muted);padding:4px;font-weight:400;text-decoration:underline;text-underline-offset:3px}
+button.link:hover{color:var(--ink);background:none}
+.beans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.beans button{width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.beans button:hover{background:var(--tint);border-color:var(--line)}
+.beans button[aria-current="true"]{background:var(--roast);color:#fff;border-color:var(--roast)}
+.beans button[aria-current="true"] .muted{color:#ecd9c9}
+.badge{display:inline-block;font-size:.8rem;font-weight:600;padding:2px 9px;border-radius:99px}
+.b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
+.recipe{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 8px}
+.recipe div{border-top:2px solid var(--roast);padding-top:8px}
+.recipe b{display:block;font-family:Fraunces,Georgia,serif;font-size:2rem;line-height:1.1}
+.recipe span{font-size:.85rem;color:var(--muted)}
+.why{background:var(--tint);border-radius:8px;padding:12px 14px;margin-top:12px}
+.why p{margin:.2rem 0}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chips button{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500;text-align:left}
+.chips button small{display:block;color:var(--muted);font-weight:400;font-size:.78rem}
+.chips button:hover{background:var(--tint)}
+.chips button[aria-pressed="true"]{background:var(--roast);color:#fff;border-color:var(--roast)}
+.chips button[aria-pressed="true"] small{color:#ecd9c9}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;color:var(--muted)}
+td img{width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.scroll{overflow-x:auto}
+.err{color:#a12a1a;font-size:.875rem;margin:.4rem 0 0}
+details summary{cursor:pointer;font-weight:600}
+details ul{padding-left:1.2rem;margin:.6rem 0 0} details li{margin:.35rem 0}
+.empty{padding:28px;text-align:center}
+dialog{border:0;border-radius:12px;padding:0;max-width:90vw}
+dialog img{display:block;max-width:90vw;max-height:85vh}
+@media (max-width:820px){
+  .wrap{grid-template-columns:1fr;padding:16px 14px 48px}
+  .recipe{grid-template-columns:repeat(2,1fr)}
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  /* Handy: Bohnenliste, dann Rezept, dann Formulare */
+  aside{display:contents}
+  #beansBox{order:1} main{order:2} #addBean{order:3} aside details{order:4}
+  .recipe b{font-size:1.7rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Espresso-Tagebuch</h1>
+    <p>für die Barista Express · ein Shot nach dem anderen zum Lieblingsespresso</p>
+  </header>
+
+  <aside>
+    <section class="box" id="beansBox">
+      <h3>Deine Bohnen</h3>
+      <ul class="beans" id="beans"></ul>
+      <p class="muted small" id="noBeans">Noch keine Bohnen angelegt.</p>
+    </section>
+    <form class="box" id="addBean">
+      <h3>Neue Bohnen</h3>
+      <label for="bName">Name des Kaffees</label>
+      <input id="bName" required placeholder="z. B. Lavazza Crema e Aroma">
+      <label for="bRoast">Röstdatum</label>
+      <input id="bRoast" type="date">
+      <p class="muted small" style="margin:.3rem 0 0">Steht nur „mindestens haltbar bis“ drauf? Dann leer lassen.</p>
+      <label for="bLevel">Röstung</label>
+      <select id="bLevel">
+        <option value="mittel">Mittel / weiß ich nicht</option>
+        <option value="hell">Hell (eher fruchtig, „Filter“, „Light“)</option>
+        <option value="dunkel">Dunkel (eher schokoladig, „Italiano“, ölig)</option>
+      </select>
+      <div class="row"><button type="submit">Bohnen anlegen</button></div>
+    </form>
+    <details class="box">
+      <summary>Grundlagen für die Barista Express</summary>
+      <ul class="small">
+        <li><b>Sieb:</b> Für frische Bohnen das <b>einwandige</b> Doppelsieb (unten viele Löcher). Das doppelwandige (unten nur ein Loch) ist für alte Bohnen oder Pulver.</li>
+        <li><b>Mahlgrad</b> am Seitenrad: kleine Zahl = feiner = läuft langsamer. Immer nur 1–2 Stufen auf einmal ändern.</li>
+        <li><b>Mahlmenge</b> (Drehknopf vorn) so einstellen, dass ca. 18 g im Sieb landen. Nach dem Tampen sollte der Kaffee knapp unter dem Metall-Ring liegen; das Abstreif-Werkzeug „Razor“ hilft.</li>
+        <li><b>Waage</b>: Eine Küchenwaage mit 0,1 g für die Tasse macht alles viel leichter (gibt es ab ca. 10–15 €).</li>
+        <li><b>Zeit</b> ab Knopfdruck zählen, Ziel: 25–30 Sekunden.</li>
+        <li><b>Manometer:</b> Die Nadel sollte während des Bezugs im markierten Espresso-Bereich stehen.</li>
+        <li>Maschine 15–20 Minuten vorheizen, Siebträger dabei eingespannt lassen. Vor dem Bezug kurz Wasser durchlaufen lassen.</li>
+        <li>Erreichst du Stufe 1 und es läuft immer noch zu schnell: Die innere Mahlscheibe (unter dem Bohnenbehälter) lässt sich feiner stellen, siehe Handbuch.</li>
+      </ul>
+    </details>
+  </aside>
+
+  <main id="main"></main>
+</div>
+<dialog id="zoom"><img alt="Foto vom Shot"></dialog>
+
+<script>
+const KEY = 'espresso.v1';
+let db = JSON.parse(localStorage.getItem(KEY) || '{"coffees":[],"sel":null}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clampGrind = g => Math.min(16, Math.max(1, g));
+const today = () => new Date().toISOString().slice(0, 10);
+
+const TASTES = {
+  sauer:    ['Sauer', 'spitz, zitronig, salzig'],
+  bitter:   ['Bitter', 'kratzig, trocken, verbrannt'],
+  beides:   ['Sauer und bitter', 'beides zugleich'],
+  waessrig: ['Wässrig', 'dünn, kaum Geschmack'],
+  stark:    ['Zu heftig', 'lecker, aber zu intensiv'],
+  lecker:   ['Lecker', 'genau so soll es sein'],
+};
+
+function ageDays(c, now = new Date()) {
+  return c.roasted ? Math.floor((now - new Date(c.roasted)) / 864e5) : null;
+}
+
+// Alter der Bohnen -> Mahlgrad-Korrektur und Hinweis
+function freshness(days) {
+  if (days === null) return {adj: -1, cls: 'b-warn', label: 'Röstdatum unbekannt', text: 'Ohne Röstdatum sind Bohnen oft schon einige Monate alt. Wir starten eine Stufe feiner.'};
+  if (days < 0) return {adj: 0, cls: 'b-warn', label: 'Datum in der Zukunft', text: 'Das Röstdatum liegt in der Zukunft. Bitte prüfen.'};
+  if (days < 4) return {adj: 1, cls: 'b-warn', label: `${days} Tage – sehr frisch`, text: 'Die Bohnen geben noch viel Gas ab, die Shots laufen unruhig. Ab etwa Tag 7 schmecken sie am besten. Bis dahin eine Stufe gröber.'};
+  if (days < 7) return {adj: 0, cls: 'b-ok', label: `${days} Tage – fast perfekt`, text: 'Gleich im besten Alter.'};
+  if (days <= 35) return {adj: 0, cls: 'b-ok', label: `${days} Tage – ideal`, text: 'Bestes Alter für Espresso.'};
+  if (days <= 60) return {adj: -1, cls: 'b-warn', label: `${days} Tage – wird älter`, text: 'Ältere Bohnen laufen schneller durch. Eine Stufe feiner.'};
+  return {adj: -2, cls: 'b-warn', label: `${days} Tage – alt`, text: 'Alte Bohnen: zwei Stufen feiner. Läuft es trotzdem zu schnell, nimm das doppelwandige Sieb.'};
+}
+
+function startRecipe(c, now) {
+  const base = {hell: 4, mittel: 6, dunkel: 8}[c.level];
+  const ratio = {hell: 2.5, mittel: 2, dunkel: 2}[c.level];
+  const f = freshness(ageDays(c, now));
+  return {grind: clampGrind(base + f.adj), dose: 18, out: Math.round(18 * ratio),
+    why: [`Startrezept für ${c.level} geröstete Bohnen. ${f.text}`, 'Bezug, Zeit stoppen, probieren und hier eintragen. Danach sage ich dir, was du ändern sollst.']};
+}
+
+// Ein Shot + Geschmack -> nächster Shot. Immer nur eine Sache ändern.
+function recommend(s) {
+  const r = {grind: s.grind, dose: s.dose, out: s.out, why: []};
+  const fast = s.time < 22, slow = s.time > 35;
+  const speed = fast ? `Mit ${s.time} s lief er zu schnell.` : slow ? `Mit ${s.time} s lief er zu langsam.` : `Die Zeit (${s.time} s) passt.`;
+  switch (s.taste) {
+    case 'lecker':
+      r.why.push('Treffer! Genau so wieder machen. Das ist jetzt dein Rezept für diese Bohnen.'); break;
+    case 'beides':
+      r.why.push('Sauer und bitter zugleich heißt meist: Das Wasser hat sich einen Kanal durch den Kaffee gesucht. Ein Teil wird zu viel ausgelaugt, der Rest zu wenig.',
+        'Mahlgrad bleibt. Achte diesmal auf die Vorbereitung: Sieb trocken wischen, Kaffee gleichmäßig verteilen (Klümpchen mit einer Nadel oder einer Büroklammer durchrühren), gerade und fest tampen.'); break;
+    case 'sauer':
+      if (!slow) { r.grind = s.grind - (fast ? 2 : 1); r.why.push(`Sauer heißt: Es wurde zu wenig Geschmack herausgelöst. ${speed} Feiner mahlen, dann läuft er langsamer und wird süßer.`); }
+      else { r.out = s.out + 4; r.why.push(`Sauer, obwohl er schon langsam läuft: Lass etwas mehr Espresso in die Tasse laufen.`); }
+      break;
+    case 'bitter':
+      if (!fast) { r.grind = s.grind + (slow ? 2 : 1); r.why.push(`Bitter heißt: Es wurde zu viel herausgelöst. ${speed} Gröber mahlen, dann läuft er schneller.`); }
+      else { r.out = Math.max(Math.round(s.dose * 1.5), s.out - 4); r.why.push('Bitter, obwohl er schnell läuft: früher stoppen. Bleibt er bitter, liegt es oft an sehr dunklen oder alten Bohnen.'); }
+      break;
+    case 'waessrig':
+      if (fast) { r.grind = s.grind - 1; r.why.push(`Dünn und schnell: Das Wasser rauscht durch. ${speed} Eine Stufe feiner.`); }
+      else { r.out = Math.max(Math.round(s.dose * 1.5), s.out - 4); r.why.push('Dünn, aber die Zeit passt: weniger Espresso in die Tasse laufen lassen, dann wird er kräftiger.'); }
+      break;
+    case 'stark':
+      r.out = s.out + 6; r.why.push('Zu intensiv, aber nicht unangenehm: einfach etwas länger laufen lassen, das macht ihn runder.'); break;
+  }
+  if (r.grind !== clampGrind(r.grind)) {
+    r.why.push(r.grind < 1 ? 'Feinste Stufe erreicht: Stell die innere Mahlscheibe eine Stufe feiner (siehe Grundlagen) oder nimm das doppelwandige Sieb.' : 'Gröbste Stufe erreicht: lieber 1 g weniger Kaffee ins Sieb.');
+    r.grind = clampGrind(r.grind);
+  }
+  return r;
+}
+
+function nextShot(c) {
+  const last = c.shots[c.shots.length - 1];
+  return last ? recommend(last) : startRecipe(c);
+}
+
+// Selbsttest der Empfehlungslogik
+(() => {
+  const s = (taste, time, grind = 6) => recommend({grind, dose: 18, out: 36, time, taste});
+  console.assert(s('sauer', 18).grind === 4, 'sauer+schnell -> 2 feiner');
+  console.assert(s('sauer', 40).out === 40, 'sauer+langsam -> mehr Bezug');
+  console.assert(s('bitter', 40).grind === 8, 'bitter+langsam -> 2 gröber');
+  console.assert(s('bitter', 18).out === 32, 'bitter+schnell -> früher stoppen');
+  console.assert(s('sauer', 18, 1).grind === 1, 'Mahlgrad bleibt >= 1');
+  console.assert(freshness(10).adj === 0 && freshness(90).adj === -2 && freshness(null).adj === -1, 'Frische');
+})();
+
+// Foto verkleinern, damit der Browserspeicher (ca. 5 MB) reicht
+function shrink(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 480 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = img.width * k; cv.height = img.height * k;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(img.src);
+      ok(cv.toDataURL('image/jpeg', .7));
+    };
+    img.onerror = () => fail(new Error('Das Foto konnte nicht gelesen werden.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function renderBeans() {
+  $('#noBeans').hidden = db.coffees.length > 0;
+  $('#beans').innerHTML = db.coffees.map(c => {
+    const d = ageDays(c);
+    return `<li><button data-sel="${c.id}" aria-current="${c.id === db.sel}"><span>${esc(c.name)}</span><span class="muted small">${d === null ? '' : d + ' T'}</span></button></li>`;
+  }).join('');
+}
+
+function renderMain() {
+  const c = db.coffees.find(x => x.id === db.sel);
+  if (!c) {
+    $('#main').innerHTML = `<section class="box empty"><h2>Lege links deine ersten Bohnen an</h2><p class="muted">Name und, wenn vorhanden, das Röstdatum. Dann bekommst du ein Startrezept für deine Barista Express.</p></section>`;
+    return;
+  }
+  const f = freshness(ageDays(c));
+  const n = nextShot(c);
+  const best = [...c.shots].reverse().find(s => s.taste === 'lecker');
+  $('#main').innerHTML = `
+  <section class="box">
+    <div class="row" style="margin:0;justify-content:space-between">
+      <h2>${esc(c.name)}</h2>
+      <span class="badge ${f.cls}">${f.label}</span>
+    </div>
+    <h3 style="margin-top:18px">${c.shots.length ? 'Dein nächster Shot' : 'Dein erster Shot'}</h3>
+    <div class="recipe">
+      <div><b>${n.grind}</b><span>Mahlgrad</span></div>
+      <div><b>${n.dose} g</b><span>Kaffee ins Sieb</span></div>
+      <div><b>${n.out} g</b><span>Espresso in die Tasse</span></div>
+      <div><b>25–30 s</b><span>Zeit ab Knopfdruck</span></div>
+    </div>
+    <div class="why">${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</div>
+    ${best ? `<p class="small muted" style="margin:.8rem 0 0">Dein bestes Rezept bisher: Mahlgrad ${best.grind}, ${best.dose} g rein, ${best.out} g raus, ${best.time} s (${best.date}).</p>` : ''}
+  </section>
+
+  <form class="box" id="shotForm">
+    <h3>Shot eintragen</h3>
+    <div class="grid4">
+      <div><label for="sGrind">Mahlgrad</label><input id="sGrind" type="number" min="1" max="16" step="1" value="${n.grind}" required></div>
+      <div><label for="sDose">Kaffee rein (g)</label><input id="sDose" type="number" min="5" max="25" step="0.1" value="${n.dose}" required></div>
+      <div><label for="sOut">Espresso raus (g)</label><input id="sOut" type="number" min="5" max="120" step="1" value="${n.out}" required></div>
+      <div><label for="sTime">Zeit (Sekunden)</label><input id="sTime" type="number" min="3" max="120" step="1" required placeholder="z. B. 27"></div>
+    </div>
+    <label id="tasteLbl">Wie schmeckt er?</label>
+    <div class="chips" role="group" aria-labelledby="tasteLbl">
+      ${Object.entries(TASTES).map(([k, [t, d]]) => `<button type="button" data-taste="${k}" aria-pressed="false">${t}<small>${d}</small></button>`).join('')}
+    </div>
+    <label for="sPhoto">Foto (optional): Kaffee im Sieb vor dem Tampen oder der Puck danach</label>
+    <input id="sPhoto" type="file" accept="image/*" capture="environment">
+    <p class="err" id="sErr" hidden></p>
+    <div class="row"><button type="submit">Shot speichern</button></div>
+  </form>
+
+  ${c.shots.length ? `<section class="box">
+    <h3>Bisherige Shots</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Datum</th><th>Mahlgrad</th><th>Rein</th><th>Raus</th><th>Zeit</th><th>Geschmack</th><th>Foto</th><th></th></tr></thead>
+      <tbody>${c.shots.map((s, i) => `<tr><td>${s.date}</td><td>${s.grind}</td><td>${s.dose} g</td><td>${s.out} g</td><td>${s.time} s</td><td>${TASTES[s.taste][0]}</td><td>${s.photo ? `<img src="${s.photo}" alt="Foto vom Shot am ${s.date}" data-zoom>` : ''}</td><td><button type="button" class="link" data-delshot="${i}">entfernen</button></td></tr>`).reverse().join('')}</tbody>
+    </table></div>
+  </section>` : ''}
+  <div><button type="button" class="link" data-delbean="${c.id}">Diese Bohnen löschen</button></div>`;
+}
+
+function render() { renderBeans(); renderMain(); }
+
+$('#addBean').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = {id: Date.now().toString(36), name: $('#bName').value.trim(), roasted: $('#bRoast').value, level: $('#bLevel').value, shots: []};
+  if (!c.name) return;
+  db.coffees.push(c); db.sel = c.id; save(); e.target.reset(); render();
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,img');
+  if (!t) return;
+  const c = db.coffees.find(x => x.id === db.sel);
+  if (t.dataset.sel) { db.sel = t.dataset.sel; save(); render(); }
+  else if (t.dataset.taste) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
+  else if (t.dataset.delshot && confirm('Diesen Shot entfernen?')) { c.shots.splice(+t.dataset.delshot, 1); save(); render(); }
+  else if (t.dataset.delbean && confirm(`„${c.name}“ mit allen Shots löschen?`)) { db.coffees = db.coffees.filter(x => x !== c); db.sel = db.coffees[0]?.id ?? null; save(); render(); }
+  else if (t.dataset.zoom !== undefined) { $('#zoom img').src = t.src; $('#zoom').showModal(); }
+});
+$('#zoom').addEventListener('click', () => $('#zoom').close());
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'shotForm') return;
+  e.preventDefault();
+  const err = $('#sErr'); err.hidden = true;
+  const taste = document.querySelector('[data-taste][aria-pressed="true"]')?.dataset.taste;
+  if (!taste) { err.textContent = 'Bitte noch wählen, wie er schmeckt.'; err.hidden = false; return; }
+  const shot = {date: today(), grind: +$('#sGrind').value, dose: +$('#sDose').value, out: +$('#sOut').value, time: +$('#sTime').value, taste};
+  try {
+    const file = $('#sPhoto').files[0];
+    if (file) shot.photo = await shrink(file);
+    const c = db.coffees.find(x => x.id === db.sel);
+    c.shots.push(shot); save();
+  } catch (x) {
+    db = JSON.parse(localStorage.getItem(KEY)); // Speicher voll o. Ä.: alten Stand behalten
+    err.textContent = x.name === 'QuotaExceededError' ? 'Der Speicher ist voll. Lösche alte Shots mit Fotos und versuche es erneut.' : x.message;
+    err.hidden = false; return;
+  }
+  render();
+  $('#main').scrollIntoView({behavior: 'smooth'});
+});
+
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
