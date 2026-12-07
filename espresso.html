@@ -245,7 +245,7 @@ function renderBeans() {
 function renderMain() {
   const c = db.coffees.find(x => x.id === db.sel);
   if (!c) {
-    $('#main').innerHTML = `<section class="box empty"><h2>Lege links deine ersten Bohnen an</h2><p class="muted">Name und, wenn vorhanden, das Röstdatum. Dann bekommst du ein Startrezept für deine Barista Express.</p></section>`;
+    $('#main').innerHTML = `<section class="box empty"><h2>Lege deine ersten Bohnen an</h2><p class="muted">Name und, wenn vorhanden, das Röstdatum. Dann bekommst du ein Startrezept für deine Barista Express.</p></section>`;
     return;
   }
   const f = freshness(ageDays(c));
