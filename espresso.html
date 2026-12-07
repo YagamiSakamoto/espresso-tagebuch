@@ -47,6 +47,9 @@ main{padding:16px}
 .recipe div{border-top:2px solid var(--esp);padding-top:8px}
 .recipe b{display:block;font-family:Fraunces,Georgia,serif;font-size:2.3rem;line-height:1.05;font-weight:700}
 .recipe span{font-size:.82rem;color:var(--muted)}
+.recipe div.chg{border-top-color:var(--rust)}
+.recipe div.chg b{color:var(--rust)}
+.recipe em{display:block;font-style:normal;font-weight:600;font-size:.82rem;color:var(--rust)}
 .why{background:var(--tint);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:.95rem}
 .why summary{cursor:pointer;font-weight:600;color:var(--esp);min-height:28px;display:flex;align-items:center}
 .why[open] summary{margin-bottom:4px}
@@ -312,6 +315,7 @@ let draft = null;                 // Werte des Shots, der gerade gezogen wird
 let newBean = {name: '', level: 'mittel', roasted: ''};
 let filter = '';
 let installEvt = null;
+let justSaved = false;           // nach dem Speichern: Änderung hervorheben, Begründung offen
 const timer = {start: 0, raf: 0, buzzed: 0};
 const STEPS = {grind: [1, 1, 16], dose: [0.5, 5, 25], out: [1, 5, 120], time: [1, 0, 120]};
 
@@ -350,17 +354,22 @@ function renderShot() {
   if (!draft) freshDraft();
   const n = nextShot(c);
   const best = [...c.shots].reverse().find(s => s.taste === 'lecker');
+  const prev = justSaved ? c.shots.at(-1) : null;
+  const cell = (k, val, label) => {
+    const ch = prev && prev[k] !== n[k];
+    return `<div class="${ch ? 'chg' : ''}"><b>${val}</b><span>${label}</span>${ch ? `<em>vorher ${num(prev[k])}${k === 'grind' ? '' : ' g'} → jetzt ${num(n[k])}${k === 'grind' ? '' : ' g'}</em>` : ''}</div>`;
+  };
   $('#vShot').innerHTML = `
     ${installEvt ? `<div class="install"><p>Als App auf den Startbildschirm, mit eigenem Icon und ohne Browserleiste.</p><button id="installBtn">Installieren</button></div>` : ''}
     <div class="card">
       <h2>${c.shots.length ? 'Dein nächster Shot' : 'Dein erster Shot'}</h2>
       <div class="recipe">
-        <div><b>${n.grind}</b><span>Mahlgrad</span></div>
-        <div><b>${num(n.dose)} g</b><span>Kaffee ins Sieb</span></div>
-        <div><b>${n.out} g</b><span>Espresso in die Tasse</span></div>
+        ${cell('grind', n.grind, 'Mahlgrad')}
+        ${cell('dose', num(n.dose) + ' g', 'Kaffee ins Sieb')}
+        ${cell('out', n.out + ' g', 'Espresso in die Tasse')}
         <div><b>25–30</b><span>Sekunden</span></div>
       </div>
-      <details class="why"><summary>Warum diese Werte?</summary>${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</details>
+      <details class="why" ${prev ? 'open' : ''}><summary>Warum diese Werte?</summary>${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</details>
       ${best ? `<p class="small muted" style="margin-top:12px">Bestes Rezept bisher: Mahlgrad ${best.grind} · ${num(best.dose)} g → ${best.out} g · ${best.time} s</p>` : ''}
     </div>
 
@@ -445,7 +454,7 @@ function render() {
   document.querySelectorAll('.tabbar button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
 
-function go(t) { tab = t; render(); scrollTo({top: 0}); }
+function go(t) { tab = t; justSaved = false; render(); scrollTo({top: 0}); }
 
 /* ---------- Timer ---------- */
 function tick() {
@@ -504,7 +513,7 @@ document.addEventListener('click', async e => {
       c.shots.pop();
       err.textContent = 'Der Speicher ist voll. Lösche im Verlauf alte Shots mit Fotos und versuche es erneut.'; err.hidden = false; return;
     }
-    draft = null; render(); scrollTo({top: 0, behavior: 'smooth'});
+    draft = null; justSaved = true; render(); scrollTo({top: 0, behavior: 'smooth'});
     toast(c.shots.at(-1).taste === 'lecker' ? 'Gespeichert – Rezept gemerkt!' : 'Gespeichert – hier ist dein nächster Shot');
   }
   else if (t.dataset.preset) { newBean.name = t.dataset.preset; newBean.level = t.dataset.level; renderBeans(); $('#nbDate').focus(); }
