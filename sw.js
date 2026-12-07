@@ -1,5 +1,5 @@
 // Offline: erst Netz (damit Updates ankommen), sonst Cache.
-const CACHE = 'espresso-v2';
+const CACHE = 'espresso-v3';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './espresso.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'])));
   self.skipWaiting();

@@ -47,7 +47,10 @@ main{padding:16px}
 .recipe div{border-top:2px solid var(--esp);padding-top:8px}
 .recipe b{display:block;font-family:Fraunces,Georgia,serif;font-size:2.3rem;line-height:1.05;font-weight:700}
 .recipe span{font-size:.82rem;color:var(--muted)}
-.why{background:var(--tint);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:.95rem}
+.why{background:var(--tint);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:.95rem}
+.why summary{cursor:pointer;font-weight:600;color:var(--esp);min-height:28px;display:flex;align-items:center}
+.why[open] summary{margin-bottom:4px}
+.thumbs{display:flex;gap:6px}
 
 .timer{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 2px}
 .timer button{width:168px;height:168px;border-radius:50%;background:var(--esp);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(43,26,18,.25);transition:background .2s,transform .1s}
@@ -57,6 +60,14 @@ main{padding:16px}
 .timer b{font-family:Fraunces,Georgia,serif;font-size:2.8rem;line-height:1}
 .timer span{font-size:.9rem;font-weight:600;letter-spacing:.02em;margin-top:4px}
 .timer.ok b{color:var(--crema)}
+.tw{display:flex;align-items:center;justify-content:center;gap:16px}
+.tw::before{content:'';width:56px}
+.timer .reset{width:56px;height:56px;border-radius:50%;background:var(--tint);color:var(--esp);display:grid;place-items:center;box-shadow:none}
+.timer .reset:hover{background:#e6d6c3}
+.timer .reset[hidden]{visibility:hidden;display:grid}
+.reset svg{width:26px;height:26px}
+.timer button.done{background:var(--esp2);cursor:default}
+.timer button.done:hover{background:var(--esp2)}
 
 .step{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .step:last-child{border-bottom:0}
@@ -181,6 +192,8 @@ const num = v => String(v).replace('.', ',');
 const cur = () => db.coffees.find(x => x.id === db.sel);
 const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';
+const CAM = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const RESET = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>';
 
 // Vorauswahl. Röstung geschätzt aus Name/Händlerangaben, auf der Packung prüfen.
 const PRESETS = [
@@ -304,7 +317,8 @@ const STEPS = {grind: [1, 1, 16], dose: [0.5, 5, 25], out: [1, 5, 120], time: [1
 
 function freshDraft() {
   const n = nextShot(cur());
-  draft = {grind: n.grind, dose: n.dose, out: n.out, time: 0, taste: null, photo: null};
+  draft = {grind: n.grind, dose: n.dose, out: n.out, time: 0, timeShow: 0, taste: null, photo: null, photoGround: null};
+let photoTarget = 'photo';
 }
 
 function toast(msg) {
@@ -346,14 +360,23 @@ function renderShot() {
         <div><b>${n.out} g</b><span>Espresso in die Tasse</span></div>
         <div><b>25–30</b><span>Sekunden</span></div>
       </div>
-      <div class="why">${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</div>
+      <details class="why"><summary>Warum diese Werte?</summary>${n.why.map(w => `<p>${esc(w)}</p>`).join('')}</details>
       ${best ? `<p class="small muted" style="margin-top:12px">Bestes Rezept bisher: Mahlgrad ${best.grind} · ${num(best.dose)} g → ${best.out} g · ${best.time} s</p>` : ''}
     </div>
 
     <div class="card">
+      <h3>Mahlgut</h3>
+      <p class="small muted">Nach dem Mahlen und Verteilen (WDT), vor dem Tampen.</p>
+      <div class="row"><button type="button" class="btn soft" data-photo="photoGround">${CAM}<span>${draft.photoGround ? 'Mahlgut-Foto angehängt – ändern' : 'Foto vom Mahlgut (optional)'}</span></button></div>
+    </div>
+
+    <div class="card">
       <div class="timer" id="timerBox">
-        <button type="button" id="timerBtn" aria-label="Timer starten"><b id="timerVal">${draft.time ? draft.time : '0,0'}</b><span id="timerLbl">${draft.time ? 'Neu starten' : 'Start'}</span></button>
-        <p class="small muted">Antippen, sobald du den Bezug startest</p>
+        <div class="tw">
+          <button type="button" id="timerBtn" class="${draft.time ? 'done' : ''}" aria-label="${draft.time ? 'Timer gestoppt' : 'Timer starten'}"><b id="timerVal">${draft.time ? num(draft.timeShow || draft.time) : '0,0'}</b><span id="timerLbl">${draft.time ? 'Sekunden' : 'Start'}</span></button>
+          <button type="button" id="timerReset" class="reset" aria-label="Timer zurückstellen" title="Timer zurückstellen" ${draft.time ? '' : 'hidden'}>${RESET}</button>
+        </div>
+        <p class="small muted" id="timerHint">${draft.time ? 'Zeit übernommen. Zurückstellen mit dem Pfeil.' : 'Antippen, sobald du den Bezug startest'}</p>
       </div>
     </div>
 
@@ -362,7 +385,7 @@ function renderShot() {
       ${stepRow('grind', 'Mahlgrad', 'klein = feiner')}
       ${stepRow('dose', 'Kaffee rein', 'Gramm im Sieb')}
       ${stepRow('out', 'Espresso raus', 'Gramm in der Tasse')}
-      ${stepRow('time', 'Zeit', 'Sekunden')}
+      ${stepRow('time', 'Zeit', 'Sekunden, vom Timer')}
     </div>
 
     <div class="card">
@@ -370,7 +393,7 @@ function renderShot() {
       <div class="tastes" role="group" aria-label="Geschmack">
         ${Object.entries(TASTES).map(([k, [t, d]]) => `<button type="button" data-taste="${k}" aria-pressed="${draft.taste === k}">${t}<small>${d}</small></button>`).join('')}
       </div>
-      <div class="row"><button type="button" class="btn soft" id="photoBtn"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="photoLbl">${draft.photo ? 'Foto angehängt – ändern' : 'Foto anhängen (optional)'}</span></button></div>
+      <div class="row"><button type="button" class="btn soft" data-photo="photo">${CAM}<span>${draft.photo ? 'Shot-Foto angehängt – ändern' : 'Foto vom Shot (optional)'}</span></button></div>
       <p class="err" id="shotErr" hidden></p>
       <div class="row"><button type="button" class="btn" id="saveShot">Shot speichern</button></div>
     </div>`;
@@ -409,7 +432,7 @@ function renderHistory() {
   const c = cur();
   if (!c || !c.shots.length) { $('#vVerlauf').innerHTML = `<div class="card empty"><h2>Noch keine Shots</h2><p class="muted">Sobald du einen Shot speicherst, siehst du ihn hier.</p></div>`; return; }
   $('#vVerlauf').innerHTML = `<div class="card"><h2>Shots mit ${esc(c.name)}</h2>
-    ${c.shots.map((s, i) => `<div class="shot">${s.photo ? `<img src="${s.photo}" alt="Foto vom Shot am ${deDate(s.date)}" data-zoom>` : ''}<div>
+    ${c.shots.map((s, i) => `<div class="shot">${s.photo || s.photoGround ? `<span class="thumbs">${s.photoGround ? `<img src="${s.photoGround}" alt="Mahlgut am ${deDate(s.date)}" data-zoom>` : ''}${s.photo ? `<img src="${s.photo}" alt="Shot am ${deDate(s.date)}" data-zoom>` : ''}</span>` : ''}<div>
       <b>${TASTES[s.taste][0]}</b> <span class="small muted">· ${deDate(s.date)}</span><br>
       <span class="small">Mahlgrad ${s.grind} · ${num(s.dose)} g → ${s.out} g · ${s.time} s</span></div>
       <button class="link" data-delshot="${i}" aria-label="Shot vom ${deDate(s.date)} entfernen">entfernen</button></div>`).reverse().join('')}
@@ -432,17 +455,27 @@ function tick() {
   if ((s >= 25 && timer.buzzed < 1) || (s >= 30 && timer.buzzed < 2)) { timer.buzzed++; navigator.vibrate?.(120); }
   timer.raf = requestAnimationFrame(tick);
 }
+function resetTimer() {
+  stopTimer(); draft.time = 0; draft.timeShow = 0;
+  const btn = $('#timerBtn'); btn.classList.remove('run', 'done'); btn.setAttribute('aria-label', 'Timer starten');
+  $('#timerVal').textContent = '0,0'; $('#timerLbl').textContent = 'Start'; $('#timerReset').hidden = true;
+  $('#timerBox').classList.remove('ok'); $('#timerHint').textContent = 'Antippen, sobald du den Bezug startest'; $('#d-time').value = 0;
+}
 function toggleTimer() {
   const btn = $('#timerBtn');
+  if (draft.time && !timer.start) return; // gestoppt: Zeit bleibt stehen, zurück nur über den Pfeil
   if (!timer.start) {
     timer.start = performance.now(); timer.buzzed = 0;
     btn.classList.add('run'); $('#timerLbl').textContent = 'Stopp'; btn.setAttribute('aria-label', 'Timer stoppen');
     tick();
   } else {
-    const s = Math.round((performance.now() - timer.start) / 1000);
+    const exact = (performance.now() - timer.start) / 1000;
     stopTimer();
-    btn.classList.remove('run'); $('#timerLbl').textContent = 'Neu starten'; btn.setAttribute('aria-label', 'Timer neu starten');
-    $('#timerVal').textContent = s; draft.time = s; $('#d-time').value = s;
+    draft.timeShow = +exact.toFixed(1); draft.time = Math.max(1, Math.round(exact));
+    btn.classList.remove('run'); btn.classList.add('done'); btn.setAttribute('aria-label', 'Timer gestoppt');
+    $('#timerVal').textContent = num(draft.timeShow); $('#timerLbl').textContent = 'Sekunden';
+    $('#timerReset').hidden = false; $('#timerHint').textContent = 'Zeit übernommen. Zurückstellen mit dem Pfeil.';
+    $('#d-time').value = draft.time;
   }
 }
 
@@ -454,18 +487,19 @@ document.addEventListener('click', async e => {
   if (t.id === 'toBeans') go('bohnen');
   else if (t.dataset.tab) go(t.dataset.tab);
   else if (t.id === 'timerBtn') toggleTimer();
+  else if (t.id === 'timerReset') resetTimer();
   else if (t.dataset.inc || t.dataset.dec) {
     const k = t.dataset.inc || t.dataset.dec, [st, lo, hi] = STEPS[k];
     draft[k] = Math.min(hi, Math.max(lo, Math.round((draft[k] + (t.dataset.inc ? st : -st)) * 10) / 10));
     $('#d-' + k).value = num(draft[k]);
   }
   else if (t.dataset.taste) { draft.taste = t.dataset.taste; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
-  else if (t.id === 'photoBtn') $('#photoIn').click();
+  else if (t.dataset.photo) { photoTarget = t.dataset.photo; $('#photoIn').click(); }
   else if (t.id === 'saveShot') {
     const err = $('#shotErr');
     const msg = !draft.taste ? 'Bitte noch wählen, wie er schmeckt.' : !draft.time ? 'Die Zeit fehlt: Timer benutzen oder Sekunden eintragen.' : '';
     if (msg) { err.textContent = msg; err.hidden = false; return; }
-    c.shots.push({date: today(), grind: draft.grind, dose: draft.dose, out: draft.out, time: draft.time, taste: draft.taste, ...(draft.photo && {photo: draft.photo})});
+    c.shots.push({date: today(), grind: draft.grind, dose: draft.dose, out: draft.out, time: draft.time, taste: draft.taste, ...(draft.photo && {photo: draft.photo}), ...(draft.photoGround && {photoGround: draft.photoGround})});
     try { save(); } catch (x) {
       c.shots.pop();
       err.textContent = 'Der Speicher ist voll. Lösche im Verlauf alte Shots mit Fotos und versuche es erneut.'; err.hidden = false; return;
@@ -500,7 +534,7 @@ document.addEventListener('input', e => {
 $('#photoIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { draft.photo = await shrink(f); $('#photoLbl').textContent = 'Foto angehängt – ändern'; }
+  try { draft[photoTarget] = await shrink(f); renderShot(); }
   catch (x) { toast(x.message); }
 });
 $('#zoom').addEventListener('click', () => $('#zoom').close());
