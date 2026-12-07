@@ -30,10 +30,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 input,select{font:inherit;font-size:16px;color:var(--ink);width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
 
 .app{max-width:520px;margin:0 auto;min-height:100dvh;background:var(--bg);padding-bottom:calc(84px + var(--safe-b))}
-.top{position:sticky;top:0;z-index:5;background:var(--esp);color:#f6ece1;padding:calc(12px + var(--safe-t)) 18px 16px}
-.top button{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
-.top h1{font-size:1.45rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top .sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:.85rem;color:#d9c6b4}
+.top{position:sticky;top:0;z-index:5;background:var(--esp);color:#f6ece1;padding:calc(10px + var(--safe-t)) 18px 12px}
+.top button{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.top .bn{flex:1;min-width:0}
+.top .swap{display:flex;align-items:center;gap:4px;font-size:.8rem;font-weight:600;color:var(--crema);border:1px solid #5a3a28;border-radius:99px;padding:6px 10px 6px 12px}
+.top .swap svg{width:16px;height:16px}
+.top button:hover .swap{border-color:var(--crema)}
+.top h1{font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .sub{display:block;margin-top:2px;font-size:.82rem;color:#cbb39f}
 .chip{display:inline-block;font-size:.78rem;font-weight:600;padding:3px 10px;border-radius:99px}
 .c-ok{background:var(--okbg);color:var(--ok)} .c-warn{background:var(--warnbg);color:var(--warn)}
 .c-dark{background:var(--esp2);color:#f6ece1}
@@ -154,10 +158,9 @@ dialog img{display:block;max-width:94vw;max-height:85vh}
 <div class="app">
   <header class="top">
     <button id="toBeans" aria-label="Bohnen wechseln">
-      <h1 id="beanTitle">Espresso-Tagebuch</h1>
-      <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      <span class="bn"><h1 id="beanTitle">Espresso-Tagebuch</h1><span class="sub" id="beanSub"></span></span>
+      <span class="swap">Wechseln<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
     </button>
-    <div class="sub" id="beanSub"></div>
   </header>
 
   <main>
@@ -184,8 +187,8 @@ dialog img{display:block;max-width:94vw;max-height:85vh}
   </main>
 
   <nav class="tabbar" aria-label="Bereiche"><div>
-    <button data-tab="shot"><svg viewBox="0 0 24 24"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3v3M12 3v3"/></svg>Shot</button>
     <button data-tab="bohnen"><svg viewBox="0 0 24 24"><path d="M7 19c-3-3-2.5-9 1.5-13S17 2 18.5 5.5 18 15 14 18 9.5 21.5 7 19z"/><path d="M9 17c2-3 4-5 7-9"/></svg>Bohnen</button>
+    <button data-tab="shot"><svg viewBox="0 0 24 24"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3v3M12 3v3"/></svg>Shot</button>
     <button data-tab="verlauf"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>Verlauf</button>
     <button data-tab="tipps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>Tipps</button>
   </div></nav>
@@ -221,6 +224,9 @@ const PRESETS = [
     ['Gorilla Delicato', 'mittel'], ['Gorilla Monsoon', 'mittel'], ['Gorilla Kaffeehaus-Mischung', 'mittel'],
     ['Gorilla Café Crème', 'mittel']]],
 ];
+
+// Röstung eines bekannten Kaffees, sonst undefined
+const presetLevel = n => PRESETS.flatMap(p => p[1]).find(([x]) => x.toLowerCase() === n.trim().toLowerCase())?.[1];
 
 const TASTES = {
   sauer:    ['Sauer', 'spitz, zitronig, salzig'],
@@ -346,9 +352,7 @@ function stopTimer() { cancelAnimationFrame(timer.raf); timer.start = 0; }
 function renderTop() {
   const c = cur();
   $('#beanTitle').textContent = c ? c.name : 'Espresso-Tagebuch';
-  if (!c) { $('#beanSub').innerHTML = '<span>Leg deine ersten Bohnen an</span>'; return; }
-  const f = freshness(ageDays(c));
-  $('#beanSub').innerHTML = `<span class="chip ${f.cls}">${f.label}</span><span class="chip c-dark">${c.level} geröstet</span>`;
+  $('#beanSub').textContent = c ? `${c.level[0].toUpperCase() + c.level.slice(1)} geröstet` : 'Leg deine ersten Bohnen an';
 }
 
 function stepRow(k, label, hint) {
@@ -445,11 +449,13 @@ function renderBeans() {
       <label class="f" for="nbDate">Röstdatum</label>
       <input id="nbDate" type="date" value="${newBean.roasted}">
       <p class="small muted">Steht nur „mindestens haltbar bis“ drauf (bei Supermarkt-Bohnen üblich)? Dann leer lassen.</p>
+      <div id="lvlWrap"${presetLevel(newBean.name) ? ' hidden' : ''}>
       <label class="f" id="lvlLbl">Röstung</label>
       <div class="seg" role="group" aria-labelledby="lvlLbl">
         ${['hell', 'mittel', 'dunkel'].map(l => `<button type="button" data-level-set="${l}" aria-pressed="${newBean.level === l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}
       </div>
-      <p class="small muted">Bei der Vorauswahl geschätzt. Im Zweifel „Mittel“.</p>
+      <p class="small muted">Steht meist auf der Packung. Im Zweifel „Mittel“.</p>
+      </div>
       <p class="err" id="beanErr" hidden></p>
       <div class="row"><button type="button" class="btn" id="addBean">Bohnen anlegen</button></div>
     </div>
@@ -555,7 +561,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.k) { const v = parseFloat(t.value.replace(',', '.')); if (!isNaN(v)) { const [, lo, hi] = STEPS[t.dataset.k]; draft[t.dataset.k] = Math.min(hi, Math.max(lo, v)); } }
   else if (t.id === 'search') { filter = t.value; const pos = t.selectionStart; renderBeans(); const s = $('#search'); s.focus(); s.setSelectionRange(pos, pos); }
-  else if (t.id === 'nbName') newBean.name = t.value;
+  else if (t.id === 'nbName') { newBean.name = t.value; const l = presetLevel(t.value); if (l) newBean.level = l; $('#lvlWrap').hidden = !!l; }
   else if (t.id === 'nbDate') newBean.roasted = t.value;
 });
 
