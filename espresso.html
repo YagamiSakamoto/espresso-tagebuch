@@ -302,7 +302,7 @@ function recommend(s, ratio = 2) {
     if (target !== s.out) r.why.push(`Lass ${target} g in die Tasse laufen (das 1:${num(ratio)}-Verhältnis), damit wir die neue Einstellung sauber vergleichen.`);
     r.out = target;
   }
-  if (r.grind !== s.grind) r.why.push('Nach dem Verstellen der Mühle erst 2–3 g mahlen und wegwerfen, da steckt noch Mahlgut von der alten Stufe drin.');
+  if (r.grind !== s.grind) r.why.push('Nach dem Verstellen der Mühle: Erst ein paar Bohnen extra (etwa 2 g) mahlen und wegwerfen, da steckt noch Mahlgut von der alten Stufe drin. Danach deine abgewogenen Bohnen mahlen.');
   return r;
 }
 
