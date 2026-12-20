@@ -172,13 +172,13 @@ dialog img{display:block;max-width:94vw;max-height:85vh}
         <h2>Grundlagen für die Barista Express</h2>
         <ul class="tips">
           <li><b>Sieb:</b> Für Bohnen mit Röstdatum das <b>einwandige</b> Doppelsieb (unten viele Löcher). Das doppelwandige (unten nur ein Loch) verzeiht mehr und passt gut zu Supermarkt-Bohnen ohne Röstdatum.</li>
-          <li><b>Mahlgrad</b> am Seitenrad: kleine Zahl = feiner = läuft langsamer. Immer nur 1–2 Stufen auf einmal ändern.</li>
+          <li><b>Mahlgrad</b> am Seitenrad: große Zahl = feiner = läuft langsamer. Immer nur 1–2 Stufen auf einmal ändern.</li>
           <li><b>Mahlmenge</b> (Drehknopf vorn) so einstellen, dass ca. 18 g im Sieb landen. Nach dem Tampen liegt der Kaffee knapp unter dem Metallring; der „Razor“ hilft beim Abstreifen.</li>
           <li><b>Waage:</b> Eine Küchenwaage mit 0,1 g für die Tasse macht alles leichter (ab ca. 10–15 €).</li>
           <li><b>Timer</b> in der App antippen, sobald du den Bezugsknopf drückst. Ziel: 25–30 Sekunden. Bei 25 und 30 Sekunden vibriert das Handy.</li>
           <li><b>Manometer:</b> Die Nadel sollte während des Bezugs im markierten Espresso-Bereich stehen.</li>
           <li>Maschine 15–20 Minuten vorheizen, Siebträger dabei eingespannt lassen. Vor dem Bezug kurz Wasser durchlaufen lassen.</li>
-          <li>Erreichst du Stufe 1 und es läuft immer noch zu schnell: Die innere Mahlscheibe (unter dem Bohnenbehälter) lässt sich feiner stellen, siehe Handbuch.</li>
+          <li>Erreichst du Stufe 16 und es läuft immer noch zu schnell: Die innere Mahlscheibe (unter dem Bohnenbehälter) lässt sich feiner stellen, siehe Handbuch.</li>
           <li><b>Fotos:</b> Kaffee im Sieb vor dem Tampen oder der Puck danach. Schick sie Claude, dann gibt's eine Einschätzung.</li>
         </ul>
       </div>
@@ -202,6 +202,8 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clampGrind = g => Math.min(16, Math.max(1, g));
+// Steffens Barista Express (selbst geprüft 20.12.): große Zahl = feiner. Intern rechnen wir mit 1 = fein, am Rad gilt 17 - x.
+const dial = g => 17 - g;
 const today = () => new Date().toISOString().slice(0, 10);
 const deDate = d => d.split('-').reverse().join('.');
 const num = v => String(v).replace('.', ',');
@@ -254,14 +256,14 @@ function startRecipe(c, now) {
   const base = {hell: 4, mittel: 6, dunkel: 8}[c.level];
   const ratio = {hell: 2.5, mittel: 2, dunkel: 2}[c.level];
   const f = freshness(ageDays(c, now));
-  return {grind: clampGrind(base + f.adj), dose: 18, out: Math.round(18 * ratio),
+  return {grind: dial(clampGrind(base + f.adj)), dose: 18, out: Math.round(18 * ratio),
     why: [`Startrezept für ${c.level} geröstete Bohnen. ${f.text}`, 'Timer antippen, Bezug starten, probieren und unten eintragen. Danach sage ich dir, was du ändern sollst.']};
 }
 
 // Ein Shot + Geschmack -> nächster Shot. Immer genau eine Sache ändern.
 // ratio = Zielverhältnis der Bohne (1:2, hell 1:2,5). Ändert sich der Mahlgrad, geht die Menge zurück aufs Ziel.
 function recommend(s, ratio = 2) {
-  const r = {grind: s.grind, dose: s.dose, out: s.out, why: []};
+  const r = {grind: dial(s.grind), dose: s.dose, out: s.out, why: []};
   // Entscheidend ist die Fließgeschwindigkeit: Weicht die Menge stark vom Ziel ab, rechnen wir die Zeit hoch, die er bis zum Ziel gebraucht hätte.
   const goal = Math.round(s.dose * ratio), off = s.out > 0 && Math.abs(s.out / goal - 1) > 0.25;
   const t = off ? Math.round(s.time * goal / s.out) : s.time, fast = t < 22, slow = t > 35;
@@ -299,11 +301,11 @@ function recommend(s, ratio = 2) {
       else { r.out = s.out + 4; r.why.push('Zu intensiv, aber nicht unangenehm: etwas länger laufen lassen, das macht ihn runder.'); }
       break;
   }
-  if (t < 15 && r.grind !== s.grind) r.why.push('Unter 15 Sekunden ist sehr schnell. Prüfe auch: 18 g mit der Waage dosiert, einwandiges Doppelsieb, fest getampt?');
-  // Ende der Mahlgrad-Skala: stattdessen die Dosis ändern, damit sich das Rezept wirklich ändert
+  if (t < 15 && r.grind !== dial(s.grind)) r.why.push('Unter 15 Sekunden ist sehr schnell. Prüfe auch: 18 g mit der Waage dosiert, einwandiges Doppelsieb, fest getampt?');
   // Die Kaffeemenge bleibt fest (das Sieb fasst 18 g); am Skalenende hilft nur die innere Mahlscheibe.
   if (r.grind < 1) { r.grind = 1; r.why.push('Feinste Stufe erreicht: Stell die innere Mahlscheibe eine Stufe feiner (siehe Tipps).'); }
   if (r.grind > 16) { r.grind = 16; r.why.push('Gröbste Stufe erreicht: Stell die innere Mahlscheibe eine Stufe gröber (siehe Tipps).'); }
+  r.grind = dial(r.grind);
   if (r.grind !== s.grind || r.dose !== s.dose) {
     const target = Math.round(r.dose * ratio);
     if (target !== s.out) r.why.push(`Lass ${target} g in die Tasse laufen (das 1:${num(ratio)}-Verhältnis), damit wir die neue Einstellung sauber vergleichen.`);
@@ -320,7 +322,8 @@ function nextShot(c) {
 
 // Selbsttest der Empfehlungslogik
 (() => {
-  const s = (taste, time, grind = 6) => recommend({grind, dose: 18, out: 36, time, taste});
+  const R = (o, ratio) => { const r = recommend({...o, grind: dial(o.grind)}, ratio); r.grind = dial(r.grind); return r; };  // Tests denken in 1 = fein
+  const s = (taste, time, grind = 6) => R({grind, dose: 18, out: 36, time, taste});
   console.assert(s('sauer', 18).grind === 4 && s('sauer', 20).grind === 5 && s('sauer', 12).grind === 3, 'sauer: 2 Stufen bis 18 s, sonst 1, unter 15 s 3');
   console.assert(s('sauer', 28).grind === 5, 'sauer+passend -> 1 feiner');
   console.assert(s('sauer', 40).out === 40 && s('sauer', 40).grind === 6, 'sauer+langsam -> mehr Bezug');
@@ -328,16 +331,16 @@ function nextShot(c) {
   console.assert(s('bitter', 18).out === 32, 'bitter+schnell -> früher stoppen');
   console.assert(s('sauer', 18, 1).grind === 1 && s('sauer', 18, 1).dose === 18, 'Skalenende -> Dosis bleibt');
   for (const taste of ['sauer', 'bitter', 'beides', 'stark', 'waessrig', 'lecker']) {
-    const c = recommend({grind: 6, dose: 18, out: 5, time: 27, taste});
+    const c = R({grind: 6, dose: 18, out: 5, time: 27, taste});
     console.assert(c.grind === 9 && c.dose === 18 && c.out === 36, 'erstickt (5 g in 27 s) -> 3 gröber, egal welcher Geschmack: ' + taste);
   }
-  console.assert(recommend({grind: 6, dose: 18, out: 25, time: 30, taste: 'bitter'}).grind === 8, '25 g in 30 s -> ~43 s -> 2 gröber');
-  console.assert(recommend({grind: 6, dose: 18, out: 60, time: 25, taste: 'sauer'}).grind === 4, '60 g in 25 s -> ~15 s -> 2 feiner');
-  const mine = recommend({grind: 9, dose: 18, out: 41, time: 18, taste: 'beides'});
+  console.assert(R({grind: 6, dose: 18, out: 25, time: 30, taste: 'bitter'}).grind === 8, '25 g in 30 s -> ~43 s -> 2 gröber');
+  console.assert(R({grind: 6, dose: 18, out: 60, time: 25, taste: 'sauer'}).grind === 4, '60 g in 25 s -> ~15 s -> 2 feiner');
+  const mine = R({grind: 9, dose: 18, out: 41, time: 18, taste: 'beides'});
   console.assert(mine.grind === 7 && mine.out === 36, 'beides+schnell -> 2 feiner, Menge zurück auf 1:2');
   console.assert(s('beides', 40).grind === 7 && s('beides', 28).dose === 18 && s('beides', 28).grind === 6, 'beides langsam -> gröber, passend -> gleiches Rezept');
   console.assert(s('stark', 38).grind === 7 && s('stark', 28).out === 40, 'zu heftig: langsam -> gröber, sonst länger');
-  console.assert(recommend({grind: 6, dose: 18, out: 36, time: 20, taste: 'sauer'}, 2.5).out === 45, 'helle Bohne -> 1:2,5');
+  console.assert(R({grind: 6, dose: 18, out: 36, time: 20, taste: 'sauer'}, 2.5).out === 45, 'helle Bohne -> 1:2,5');
   console.assert(freshness(10).adj === 0 && freshness(90).adj === -2 && freshness(null).adj === -1, 'Frische');
 })();
 
@@ -422,7 +425,7 @@ function renderShot() {
 
     <div class="card">
       <h3>Was hast du gemacht?</h3>
-      ${stepRow('grind', 'Mahlgrad', 'klein = feiner')}
+      ${stepRow('grind', 'Mahlgrad', 'groß = feiner')}
       ${stepRow('dose', 'Kaffee rein', 'Gramm im Sieb')}
       ${stepRow('out', 'Espresso raus', 'Gramm in der Tasse')}
       ${stepRow('time', 'Zeit', 'Sekunden, vom Timer')}
