@@ -262,19 +262,25 @@ function startRecipe(c, now) {
 // ratio = Zielverhältnis der Bohne (1:2, hell 1:2,5). Ändert sich der Mahlgrad, geht die Menge zurück aufs Ziel.
 function recommend(s, ratio = 2) {
   const r = {grind: s.grind, dose: s.dose, out: s.out, why: []};
-  const t = s.time, fast = t < 22, slow = t > 35;
+  // Entscheidend ist die Fließgeschwindigkeit: Weicht die Menge stark vom Ziel ab, rechnen wir die Zeit hoch, die er bis zum Ziel gebraucht hätte.
+  const goal = Math.round(s.dose * ratio), off = s.out > 0 && Math.abs(s.out / goal - 1) > 0.25;
+  const t = off ? Math.round(s.time * goal / s.out) : s.time, fast = t < 22, slow = t > 35;
   const finer = t < 15 ? 3 : t <= 18 ? 2 : 1;      // Barista Express hat grobe Stufen: meist 1, nur bei klar extremer Zeit mehr
-  const coarser = t > 40 ? 2 : 1;
+  const coarser = t > 60 ? 3 : t > 40 ? 2 : 1;
   const steps = n => n === 1 ? 'Eine Stufe' : n === 2 ? 'Zwei Stufen' : 'Drei Stufen';
-  const speed = fast ? `Mit ${t} s lief er zu schnell.` : slow ? `Mit ${t} s lief er zu langsam.` : `Die Zeit (${t} s) passt.`;
+  const speed = off ? `Nach ${s.time} s waren ${s.out} g in der Tasse. Bis ${goal} g hätte er etwa ${t} s gebraucht${fast ? ', viel zu schnell.' : slow ? ', viel zu langsam.' : '.'}`
+    : fast ? `Mit ${t} s lief er zu schnell.` : slow ? `Mit ${t} s lief er zu langsam.` : `Die Zeit (${t} s) passt.`;
   const prep = 'Achte auch auf die Vorbereitung: Kaffee mit dem WDT-Tool gleichmäßig verteilen, nur sanft anklopfen, gerade tampen.';
-  switch (s.taste) {
+  // Extrem zu langsam (fast nichts kam raus): Der Geschmack ist dann nicht aussagekräftig, zuerst muss die Mühle gröber.
+  const choked = t > 60;
+  if (choked) { r.grind += coarser; r.why.push(`Er kam kaum durch. ${speed} Die Mühle ist viel zu fein. ${steps(coarser)} gröber, die Kaffeemenge bleibt gleich.`); }
+  else switch (s.taste) {
     case 'lecker':
       r.why.push('Treffer! Genau so wieder machen. Das ist jetzt dein Rezept für diese Bohnen.'); break;
     case 'beides':
       if (fast) { r.grind -= finer; r.why.push(`Sauer und bitter zugleich. ${speed} Das Wasser rauscht durch und sucht sich Kanäle. ${steps(finer)} feiner.`, prep); }
       else if (slow) { r.grind += coarser; r.why.push(`Sauer und bitter zugleich. ${speed} ${steps(coarser)} gröber.`, prep); }
-      else { r.dose = s.dose + 1; r.why.push('Sauer und bitter zugleich, obwohl die Zeit passt: Das Wasser hat sich wahrscheinlich einen Kanal gesucht. Nimm 1 g mehr Kaffee, dann ist das Sieb besser gefüllt und das Wasser findet schwerer einen Weg vorbei.', prep); }
+      else { r.why.push('Sauer und bitter zugleich, obwohl die Zeit passt: Das Wasser hat sich wahrscheinlich einen Kanal gesucht. Lass Mahlgrad und Menge gleich und achte diesmal besonders auf die Vorbereitung.', prep); }
       break;
     case 'sauer':
       if (!slow) { const n = fast ? finer : 1; r.grind -= n; r.why.push(`Sauer heißt: Es wurde zu wenig Geschmack herausgelöst. ${speed} ${steps(n)} feiner, dann läuft er langsamer und wird süßer.`); }
@@ -295,8 +301,9 @@ function recommend(s, ratio = 2) {
   }
   if (t < 15 && r.grind !== s.grind) r.why.push('Unter 15 Sekunden ist sehr schnell. Prüfe auch: 18 g mit der Waage dosiert, einwandiges Doppelsieb, fest getampt?');
   // Ende der Mahlgrad-Skala: stattdessen die Dosis ändern, damit sich das Rezept wirklich ändert
-  if (r.grind < 1) { r.grind = 1; r.dose = s.dose + 1; r.why.push('Feinste Stufe erreicht: Nimm 1 g mehr Kaffee. Reicht das nicht, die innere Mahlscheibe eine Stufe feiner stellen (siehe Tipps) oder das doppelwandige Sieb nehmen.'); }
-  if (r.grind > 16) { r.grind = 16; r.dose = s.dose - 1; r.why.push('Gröbste Stufe erreicht: Nimm 1 g weniger Kaffee.'); }
+  // Die Kaffeemenge bleibt fest (das Sieb fasst 18 g); am Skalenende hilft nur die innere Mahlscheibe.
+  if (r.grind < 1) { r.grind = 1; r.why.push('Feinste Stufe erreicht: Stell die innere Mahlscheibe eine Stufe feiner (siehe Tipps).'); }
+  if (r.grind > 16) { r.grind = 16; r.why.push('Gröbste Stufe erreicht: Stell die innere Mahlscheibe eine Stufe gröber (siehe Tipps).'); }
   if (r.grind !== s.grind || r.dose !== s.dose) {
     const target = Math.round(r.dose * ratio);
     if (target !== s.out) r.why.push(`Lass ${target} g in die Tasse laufen (das 1:${num(ratio)}-Verhältnis), damit wir die neue Einstellung sauber vergleichen.`);
@@ -319,10 +326,16 @@ function nextShot(c) {
   console.assert(s('sauer', 40).out === 40 && s('sauer', 40).grind === 6, 'sauer+langsam -> mehr Bezug');
   console.assert(s('bitter', 38).grind === 7 && s('bitter', 42).grind === 8, 'bitter+langsam -> 1, über 40 s 2 gröber');
   console.assert(s('bitter', 18).out === 32, 'bitter+schnell -> früher stoppen');
-  console.assert(s('sauer', 18, 1).grind === 1 && s('sauer', 18, 1).dose === 19, 'Skalenende -> Dosis +1');
+  console.assert(s('sauer', 18, 1).grind === 1 && s('sauer', 18, 1).dose === 18, 'Skalenende -> Dosis bleibt');
+  for (const taste of ['sauer', 'bitter', 'beides', 'stark', 'waessrig', 'lecker']) {
+    const c = recommend({grind: 6, dose: 18, out: 5, time: 27, taste});
+    console.assert(c.grind === 9 && c.dose === 18 && c.out === 36, 'erstickt (5 g in 27 s) -> 3 gröber, egal welcher Geschmack: ' + taste);
+  }
+  console.assert(recommend({grind: 6, dose: 18, out: 25, time: 30, taste: 'bitter'}).grind === 8, '25 g in 30 s -> ~43 s -> 2 gröber');
+  console.assert(recommend({grind: 6, dose: 18, out: 60, time: 25, taste: 'sauer'}).grind === 4, '60 g in 25 s -> ~15 s -> 2 feiner');
   const mine = recommend({grind: 9, dose: 18, out: 41, time: 18, taste: 'beides'});
   console.assert(mine.grind === 7 && mine.out === 36, 'beides+schnell -> 2 feiner, Menge zurück auf 1:2');
-  console.assert(s('beides', 40).grind === 7 && s('beides', 28).dose === 19, 'beides langsam -> gröber, passend -> 1 g mehr');
+  console.assert(s('beides', 40).grind === 7 && s('beides', 28).dose === 18 && s('beides', 28).grind === 6, 'beides langsam -> gröber, passend -> gleiches Rezept');
   console.assert(s('stark', 38).grind === 7 && s('stark', 28).out === 40, 'zu heftig: langsam -> gröber, sonst länger');
   console.assert(recommend({grind: 6, dose: 18, out: 36, time: 20, taste: 'sauer'}, 2.5).out === 45, 'helle Bohne -> 1:2,5');
   console.assert(freshness(10).adj === 0 && freshness(90).adj === -2 && freshness(null).adj === -1, 'Frische');
